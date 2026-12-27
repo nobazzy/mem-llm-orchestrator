@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import json
-import math
-import os
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -391,8 +389,8 @@ class AdaptiveLaneRunner:
     ) -> Tuple[Optional[LaneConfig], str, int, int]:
         """Evaluates whether to switch lane (Promotion or Demotion) with dynamic adaptive response."""
         current = self.current_lane
-        ordered = sorted(self.lanes.values(), key=lambda l: (l.batch_size, l.sequence_length))
-        lane_names = [l.name for l in ordered]
+        ordered = sorted(self.lanes.values(), key=lambda lane: (lane.batch_size, lane.sequence_length))
+        lane_names = [lane.name for lane in ordered]
         curr_idx = lane_names.index(current.name) if current.name in lane_names else 0
         safe_lane = ordered[0]
 
@@ -520,6 +518,7 @@ class AdaptiveLaneRunner:
         loss_last = None
 
         if resume_from_checkpoint:
+            ckpt_path: Optional[Path | str]
             if isinstance(resume_from_checkpoint, (str, Path)) and str(resume_from_checkpoint).lower() != "latest":
                 ckpt_path = Path(resume_from_checkpoint)
             else:
@@ -527,7 +526,7 @@ class AdaptiveLaneRunner:
             if ckpt_path and Path(ckpt_path).exists():
                 print(f"  -> Loading checkpoint: {ckpt_path}")
                 try:
-                    ckpt_payload = self.checkpoint_manager.load_torch_checkpoint(ckpt_path, map_location=device)
+                    ckpt_payload = self.checkpoint_manager.load_torch_checkpoint(ckpt_path, map_location=str(device))
                     model.load_state_dict(ckpt_payload["model_state_dict"])
                     if "optimizer_state_dict" in ckpt_payload and ckpt_payload["optimizer_state_dict"]:
                         try:
@@ -584,7 +583,6 @@ class AdaptiveLaneRunner:
             data_fetch_time = time.perf_counter() - t_data_start
             data_fetch_durations.append(data_fetch_time)
 
-            t_fwd_start = time.perf_counter()
             if use_amp:
                 with torch.amp.autocast(device_type="cuda", dtype=amp_dtype):
                     logits = model(input_ids)
@@ -648,7 +646,6 @@ class AdaptiveLaneRunner:
 
                 overall_elapsed = max(time.perf_counter() - start_time, 1e-6)
                 cum_tok_sec = total_tokens_processed / overall_elapsed
-                cum_step_sec = step / overall_elapsed
 
                 efficiency_score = min(win_tok_sec / self.current_lane.expected_peak_tokens, 1.25)
 

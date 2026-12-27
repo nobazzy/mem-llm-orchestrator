@@ -17,7 +17,7 @@ import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 # Configure environment & paths
 _root = Path(__file__).resolve().parent.parent
@@ -31,6 +31,7 @@ except Exception:
     pass
 
 import torch
+
 
 # Global production session state
 class ProductionTrainingSession:
@@ -57,8 +58,8 @@ class ProductionTrainingSession:
         self.logs: List[str] = []
         self.last_result: Dict[str, Any] = {}
         self.active_config: Dict[str, Any] = {}
-        self.last_activity_time = time.time()
-        self.ever_connected = False
+        self.last_activity_time: float = time.time()
+        self.ever_connected: bool = False
 
     def record_activity(self):
         with self.lock:
@@ -282,6 +283,7 @@ def _training_worker(config: Dict[str, Any]):
             r"Step\s+(\d+)/(\d+)\s+\(\s*([\d\.]+)%\)\s+\|\s+Loss:\s+([\d\.]+)(?:\s+\(avg:\s+([\d\.]+)\))?(?:\s+\|\s+Val:\s+([\d\.]+))?\s+\|\s+Speed:\s+([\d\.]+)\s+tok/s\s+\(\s*([\d\.]+)\s+st/s\)\s+\|\s+VRAM:\s+([\d\.]+)MB\s+\(\s*([\d\.]+)%\)\s+\|\s+Lane:\s+(.*?)(?:\s+\(Switches:\s*(\d+)\))?\s+\|\s+ETA:\s+(.*)"
         )
 
+        assert proc.stdout is not None
         for line in iter(proc.stdout.readline, ""):
             line_str = line.strip()
             if not line_str:
@@ -307,7 +309,6 @@ def _training_worker(config: Dict[str, Any]):
             match = telemetry_pattern.search(clean_line)
             if match:
                 s_curr = int(match.group(1))
-                s_tot = int(match.group(2))
                 loss = float(match.group(4))
                 avg_l = float(match.group(5)) if match.group(5) else loss
                 val_l = float(match.group(6)) if match.group(6) else None
@@ -339,17 +340,16 @@ def _training_worker(config: Dict[str, Any]):
                 step_m = re.search(r"Step\s+(\d+)/(\d+)", clean_line)
                 loss_m = re.search(r"Loss:\s+([\d\.]+)", clean_line)
                 speed_m = re.search(r"Speed:\s+([\d\.]+)\s+tok/s", clean_line)
-                vram_m = re.search(r"VRAM:\s+([\d\.]+)MB", clean_line)
+                vram_match = re.search(r"VRAM:\s+([\d\.]+)MB", clean_line)
                 lane_m = re.search(r"Lane:\s+(\[.*?\]|\S+)", clean_line)
                 switches_m = re.search(r"Switches:\s*(\d+)", clean_line)
                 val_m = re.search(r"Val:\s+([\d\.]+)", clean_line)
                 eta_m = re.search(r"ETA:\s+([^\s\|]+(?:\s+[^\s\|]+)*)", clean_line)
                 if step_m and loss_m:
                     s_curr = int(step_m.group(1))
-                    s_tot = int(step_m.group(2))
                     loss = float(loss_m.group(1))
                     tok_s = float(speed_m.group(1)) if speed_m else 0.0
-                    vram_val = float(vram_m.group(1)) if vram_m else 0.0
+                    vram_val = float(vram_match.group(1)) if vram_match else 0.0
                     lane_val = lane_m.group(1).strip("[] ") if lane_m else "AGGRESSIVE"
                     switches_val = int(switches_m.group(1)) if switches_m else None
                     val_val = float(val_m.group(1)) if val_m else None
@@ -373,7 +373,8 @@ def _training_worker(config: Dict[str, Any]):
                 session.log("Termination signal dispatched to training worker.")
                 break
 
-        proc.stdout.close()
+        if proc.stdout is not None:
+            proc.stdout.close()
         return_code = proc.wait()
         success = (return_code == 0) and not session.should_stop
 
@@ -457,7 +458,7 @@ def _run_inference_worker(
                 clean_text = output
 
         if "<<<GENERATION_META>>>:" in output:
-            meta_line = [l for l in output.splitlines() if "<<<GENERATION_META>>>:" in l]
+            meta_line = [line for line in output.splitlines() if "<<<GENERATION_META>>>:" in line]
             if meta_line:
                 raw_meta = meta_line[0].split("<<<GENERATION_META>>>:")[1].strip()
                 for item in raw_meta.split(","):
@@ -1460,7 +1461,11 @@ class ControlCenterHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps({"status": "shutting_down"}).encode("utf-8"))
             session.log("Shutdown signal received from GUI.")
-            threading.Thread(target=lambda: (time.sleep(0.5), os._exit(0)), daemon=True).start()
+            def _shutdown() -> None:
+                time.sleep(0.5)
+                os._exit(0)
+
+            threading.Thread(target=_shutdown, daemon=True).start()
             return
 
         if parsed.path == "/api/start":

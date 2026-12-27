@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from typing import Any, Dict, Iterable, Iterator, List, Tuple, Optional, Callable
-
+import hashlib
 import json
 import os
 import time
-import queue
-import threading
-import hashlib
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple, cast
+
 import torch
 
 # Configure robust SSL certificates using certifi bundle on Windows
@@ -69,8 +67,8 @@ class RealDatasetBatcher:
 
 
     def _mem_v89_cache_pos_file(self):
-        from pathlib import Path as _Path
         import re as _re
+        from pathlib import Path as _Path
 
         cache_dir = _Path(getattr(self, "cache_dir", "dataset_cache"))
         try:
@@ -270,10 +268,10 @@ class RealDatasetBatcher:
         kwargs: Dict[str, Any] = {"split": split, "streaming": streaming}
         if config:
             try:
-                return load_dataset(name, config, **kwargs)
+                return cast(Iterable[Dict[str, Any]], load_dataset(name, config, **kwargs))
             except (ValueError, KeyError):
-                return load_dataset(name, **kwargs)
-        return load_dataset(name, **kwargs)
+                return cast(Iterable[Dict[str, Any]], load_dataset(name, **kwargs))
+        return cast(Iterable[Dict[str, Any]], load_dataset(name, **kwargs))
 
     def _iter_local_jsonl(self, path: Path) -> Iterator[Dict[str, Any]]:
         if not path.exists():
@@ -421,7 +419,9 @@ class RealDatasetBatcher:
             if getattr(self, "_active_memmap", None) is None or getattr(self, "_active_memmap_path", None) != str(self.cache_path):
                 self._active_memmap = np.memmap(str(self.cache_path), mode="r", dtype="int32")
                 self._active_memmap_path = str(self.cache_path)
-            chunk = self._active_memmap[self.cache_read_pos : self.cache_read_pos + count].astype("int64", copy=True)
+            active_memmap = self._active_memmap
+            assert active_memmap is not None
+            chunk = active_memmap[self.cache_read_pos : self.cache_read_pos + count].astype("int64", copy=True)
             self.cache_read_pos += count
             try:
                 self._mem_v89_save_cache_read_pos()

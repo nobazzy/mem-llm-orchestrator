@@ -48,7 +48,7 @@ class RealChaosProbe:
             gpu_vram_ratio                    * 50.0 +
             sample.get("gpu_util_percent", 0.0) * 0.30
         )
-        return round(raw, 3)
+        return float(round(raw, 3))
 
     def sample(self) -> Dict[str, Any]:
         cpu_percent = 0.0

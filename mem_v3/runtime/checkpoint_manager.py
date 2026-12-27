@@ -7,10 +7,9 @@ import shutil
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, cast
 
 import torch
-
 
 CHECKPOINT_FILENAME = "mem_model_optimizer.pt"
 SHA_FILENAME = "mem_model_optimizer.pt.sha256"
@@ -158,7 +157,7 @@ def _torch_load(path: Path, map_location: Any = "cpu", *, allow_unsafe: bool = F
 def _validate_checkpoint_file(path: Path, map_location: str = "cpu", *, allow_unsafe: bool = False) -> Dict[str, Any]:
     payload = _torch_load(path, map_location=map_location, allow_unsafe=allow_unsafe)
     _validate_payload(payload)
-    return payload
+    return cast(Dict[str, Any], payload)
 
 
 def capture_rng_state() -> Dict[str, Any]:

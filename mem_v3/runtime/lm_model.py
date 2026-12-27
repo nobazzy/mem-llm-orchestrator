@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+from typing import cast
+
 import torch
 import torch.nn as nn
-
-
 import torch.nn.functional as F
 
 
@@ -31,7 +31,7 @@ class CausalTransformerBlock(nn.Module):
         # Feedforward sub-layer with Pre-LN
         ff = self.fc2(F.gelu(self.fc1(self.ln2(x))))
         x = x + ff
-        return x
+        return cast(torch.Tensor, x)
 
 
 class TinyCausalTransformer(nn.Module):
@@ -81,7 +81,7 @@ class TinyCausalTransformer(nn.Module):
         for block in self.blocks:
             x = block(x)
         x = self.norm(x)
-        return self.lm_head(x)
+        return cast(torch.Tensor, self.lm_head(x))
 
 
 def build_tiny_causal_lm(vocab_size: int, seq_len: int, preset: str = "tiny_decoder") -> nn.Module:

@@ -2,18 +2,16 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import time
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import torch
 import torch.nn as nn
 
+from runtime.adaptive_memory import AdaptiveRuntimeMemory
 from runtime.deepspeed_runner import DeepSpeedRunMetrics, _percentile, _safe_int
 from runtime.profiler import RuntimeProfiler
-from runtime.adaptive_memory import AdaptiveRuntimeMemory
 from runtime.real_chaos import RealChaosProbe
 
 
@@ -72,6 +70,7 @@ class PyTorchNativeRunner:
         real_dataset = bool(data_cfg.get("real_dataset", False))
         dataset_info: Dict[str, Any] = {"enabled": real_dataset, "task": "causal_language_modeling"}
 
+        criterion: Optional[nn.CrossEntropyLoss] = None
         if real_dataset:
             from runtime.lm_model import build_tiny_causal_lm
             from runtime.real_dataset import RealDatasetBatcher
@@ -235,7 +234,7 @@ class PyTorchNativeRunner:
             step_start = time.perf_counter()
             data_start = time.perf_counter()
 
-            if real_dataset and batcher is not None:
+            if real_dataset and batcher is not None and criterion is not None:
                 input_ids, labels = batcher.next_batch()
                 data_fetch_seconds = time.perf_counter() - data_start
                 forward_start = time.perf_counter()

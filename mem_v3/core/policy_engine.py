@@ -1,9 +1,16 @@
 from __future__ import annotations
-import os as _mem_v89_policy_os
 
+import os as _mem_v89_policy_os
 from typing import Any, Dict, List
 
-from domain.models import CONFIRMATION_TOKEN, CandidatePlan, EnvironmentReport, ExecutiveDirective, PolicyDecision, RuntimeRequest
+from domain.models import (
+    CONFIRMATION_TOKEN,
+    CandidatePlan,
+    EnvironmentReport,
+    ExecutiveDirective,
+    PolicyDecision,
+    RuntimeRequest,
+)
 
 
 def _clamp_float(value: Any, default: float, low: float, high: float) -> float:
