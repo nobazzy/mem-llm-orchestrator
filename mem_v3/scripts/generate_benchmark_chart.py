@@ -1,8 +1,8 @@
 import os
-import shutil
-import numpy as np
+
 import matplotlib.pyplot as plt
-import matplotlib.patches as patches
+import numpy as np
+
 
 def generate_benchmark_figure():
     # Set dark aesthetic
@@ -151,13 +151,13 @@ def generate_benchmark_figure():
 
     # Save to assets in repo and to Downloads
     repo_asset_path = os.path.abspath('assets/mem_orchestrator_vram_benchmark.png')
-    downloads_path = os.path.expanduser(r'C:\Users\vasco\Downloads\mem_orchestrator_vram_benchmark.png')
+    downloads_path = os.path.join(os.path.expanduser('~'), 'Downloads', 'mem_orchestrator_vram_benchmark.png')
 
     fig.savefig(repo_asset_path, facecolor=fig.get_facecolor(), edgecolor='none', bbox_inches='tight')
     fig.savefig(downloads_path, facecolor=fig.get_facecolor(), edgecolor='none', bbox_inches='tight')
     plt.close(fig)
 
-    print(f"Chart successfully saved to:")
+    print("Chart successfully saved to:")
     print(f"1. Repo: {repo_asset_path}")
     print(f"2. Downloads: {downloads_path}")
 

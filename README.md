@@ -3,7 +3,7 @@
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x%20(CUDA%20%2B%20CPU)-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![DeepSpeed](https://img.shields.io/badge/DeepSpeed-Zero--OOM-00599C)](https://www.deepspeed.ai/)
-[![Tests](https://img.shields.io/badge/Tests-59%2F59%20Passing-brightgreen)](mem_v3/tests/)
+[![Tests](https://img.shields.io/badge/Tests-66%2F66%20Passing-brightgreen)](mem_v3/tests/)
 [![Validation](https://img.shields.io/badge/Validation-1.15M%20Sustained%20Steps%20Zero--OOM-brightgreen)](mem_v3/EVALUATION.md)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2F%20DDD-blue)](#system-architecture)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -128,7 +128,7 @@ pip install -e .
 ### 2. Run Automated Test Suite
 
 ```bash
-# Run the 59-test functional and integration suite
+# Run the 66-test functional and integration suite
 pytest -v
 
 # Run static architectural validation
@@ -295,7 +295,12 @@ The `CheckpointManager` implements an atomic two-phase commit protocol:
 * [`mem_v3/README_PT.md`](mem_v3/README_PT.md) - Documentação técnica completa em Português.
 * [`mem_v3/EVALUATION.md`](mem_v3/EVALUATION.md) - Benchmark metrics and 1M-step endurance test reports.
 * [`mem_v3/RELEASE_NOTES.md`](mem_v3/RELEASE_NOTES.md) - Version history and policy engine releases.
-* [`mem_v3/reports/`](mem_v3/reports/) - Full research reports on chaos resilience and milestone convergence.
+
+---
+
+## Why some names still say "v89"
+
+MEM v3 is built on the internally validated **v89** runtime core, so some scripts, lanes, tokens and evidence files still carry `v89` in their names. They are kept as-is on purpose: renaming runtime pieces casually would invalidate the validation evidence tied to those exact paths and identifiers. See [`mem_v3/docs/limitations.md`](mem_v3/docs/limitations.md) for the validation boundary; a rename belongs in a major release with the full validation campaign re-run.
 
 ---
 

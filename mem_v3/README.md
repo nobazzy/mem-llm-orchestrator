@@ -29,9 +29,9 @@ Empirical Validation Highlights (RTX 5060 Ti, 8GB GDDR6):
 
 ### Empirical Evidence: VRAM Shock Absorption and Convergence
 
-![MEM Orchestrator VRAM Benchmark](assets/mem_orchestrator_vram_benchmark.png)
+![MEM Orchestrator VRAM Benchmark](../assets/mem_orchestrator_vram_benchmark.png)
 
-![MEM Orchestrator FineWeb-Edu Convergence and Shock Resilience](assets/mem_orchestrator_definitive_evidence.png)
+![MEM Orchestrator FineWeb-Edu Convergence and Shock Resilience](../assets/mem_orchestrator_definitive_evidence.png)
 
 ---
 
