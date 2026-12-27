@@ -55,7 +55,7 @@ Destaques da Validação Empírica (RTX 5060 Ti, 8GB GDDR6):
 
 ### 📊 Evidência Empírica: Absorção de Choques de VRAM em Hardware de 8GB
 
-![MEM Orchestrator VRAM Benchmark](assets/mem_orchestrator_vram_benchmark.png)
+![MEM Orchestrator VRAM Benchmark](../assets/mem_orchestrator_vram_benchmark.png)
 
 ---
 

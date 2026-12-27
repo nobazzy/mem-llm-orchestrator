@@ -51,3 +51,24 @@ htmlcov/
 evidence_packets/
 mem_v3/exports/
 dataset_cache/
+
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+
+# Generated runtime artifacts (training output, evidence, checkpoints)
+evidence/
+evidence_packets/
+checkpoints/
+exports/
+reports/
+*.pt
+*.pth
+*.safetensors
+*.pid
+
+# Secrets / local environment
+.env
+.env.*
+!.env.example
+*.key

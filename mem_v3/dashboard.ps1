@@ -1,2 +1,3 @@
-Set-Location "C:\Users\vasco\.gemini\antigravity\scratch\mem-llm-orchestrator\mem_v3"
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $ScriptDir
 .\.venv\Scripts\python.exe application\dashboard.py 8089

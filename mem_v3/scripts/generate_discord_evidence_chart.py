@@ -1,7 +1,9 @@
-import os
 import json
-import numpy as np
+import os
+
 import matplotlib.pyplot as plt
+import numpy as np
+
 
 def generate_evidence_plot():
     plt.style.use('dark_background')
@@ -17,7 +19,7 @@ def generate_evidence_plot():
         ax.tick_params(colors='#8b949e', labelsize=10)
 
     # 1. Parse real telemetry data from 100k chaos run
-    log_file = r'C:\Users\vasco\.gemini\antigravity\scratch\mem-llm-orchestrator\mem_v3\evidence\archive_chaos_test_100k_250m_run\runtime_milestones.jsonl'
+    log_file = 'evidence/archive_chaos_test_100k_250m_run/runtime_milestones.jsonl'
     
     steps = []
     losses = []
@@ -103,7 +105,7 @@ def generate_evidence_plot():
     plt.tight_layout()
 
     # Save to Downloads and assets
-    out_downloads = r'C:\Users\vasco\Downloads\mem_orchestrator_real_telemetry.png'
+    out_downloads = os.path.join(os.path.expanduser('~'), 'Downloads', 'mem_orchestrator_real_telemetry.png')
     out_assets = os.path.abspath('assets/mem_orchestrator_real_telemetry.png')
 
     fig.savefig(out_downloads, facecolor=fig.get_facecolor(), edgecolor='none', bbox_inches='tight')

@@ -1,7 +1,8 @@
 import os
-import json
-import numpy as np
+
 import matplotlib.pyplot as plt
+import numpy as np
+
 
 def generate_definitive_plot():
     plt.style.use('dark_background')
@@ -125,7 +126,7 @@ def generate_definitive_plot():
 
     plt.tight_layout()
 
-    out_downloads = r'C:\Users\vasco\Downloads\mem_orchestrator_definitive_evidence.png'
+    out_downloads = os.path.join(os.path.expanduser('~'), 'Downloads', 'mem_orchestrator_definitive_evidence.png')
     fig.savefig(out_downloads, facecolor=fig.get_facecolor(), edgecolor='none', bbox_inches='tight')
     plt.close(fig)
 

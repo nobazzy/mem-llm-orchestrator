@@ -9,7 +9,7 @@ if (Test-Path "$ScriptDir\mem_v3\.venv\Scripts\python.exe") {
 } elseif (Test-Path "$ScriptDir\.venv\Scripts\python.exe") {
     $WorkDir = "$ScriptDir"
 } else {
-    $WorkDir = "C:\Users\vasco\.geminintigravity\scratch\mem-llm-orchestrator\mem_v3"
+    $WorkDir = $ScriptDir
 }
 
 Set-Location $WorkDir
