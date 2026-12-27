@@ -4,7 +4,7 @@ import json
 import os
 import sys
 import time
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -170,7 +170,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <div class="flex items-center gap-3">
         <div id="live-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium font-mono">
           <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-live"></span>
-          <span id="live-status-text">TREINO ATIVO (AO VIVO)</span>
+          <span id="live-status-text">AGUARDANDO TELEMETRIA</span>
         </div>
         <button onclick="fetchStatus(); fetchMilestones();" class="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700/80 transition flex items-center gap-1.5">
           <span>Atualizar</span>
@@ -185,16 +185,16 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Lane de Treinamento em Execução</span>
           <div class="flex flex-wrap items-center gap-3 mt-1.5">
             <span id="active-lane-badge" class="px-3 py-1 rounded-md text-xs font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              AGGRESSIVE_SEQ256_ZERO0_GACC4
+              --
             </span>
-            <span id="lane-state-tag" class="text-xs font-mono text-slate-400">Estado: RUNNING_LANE</span>
-            <span id="lane-config-tag" class="text-xs font-mono text-slate-400 bg-slate-800/60 px-2 py-0.5 rounded border border-slate-700/50">BS: 14 | Seq: 256 | GAcc: 2</span>
+            <span id="lane-state-tag" class="text-xs font-mono text-slate-400">Estado: --</span>
+            <span id="lane-config-tag" class="text-xs font-mono text-slate-400 bg-slate-800/60 px-2 py-0.5 rounded border border-slate-700/50">BS: -- | Seq: -- | GAcc: --</span>
           </div>
         </div>
         <div class="grid grid-cols-3 gap-4 text-xs font-mono border-t lg:border-t-0 lg:border-l border-slate-800 pt-3 lg:pt-0 lg:pl-6">
           <div>
             <span class="text-slate-500 uppercase block text-[10px]">Piso Mínimo</span>
-            <span id="lane-floor-val" class="font-bold text-amber-400 text-sm">12.000 tok/s</span>
+            <span id="lane-floor-val" class="font-bold text-amber-400 text-sm">-- tok/s</span>
           </div>
           <div>
             <span class="text-slate-500 uppercase block text-[10px]">Throughput Janela</span>
@@ -202,7 +202,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           </div>
           <div>
             <span class="text-slate-500 uppercase block text-[10px]">Meta Pico</span>
-            <span id="lane-peak-val" class="font-bold text-indigo-400 text-sm">35.000 tok/s</span>
+            <span id="lane-peak-val" class="font-bold text-indigo-400 text-sm">-- tok/s</span>
           </div>
         </div>
       </div>
@@ -212,7 +212,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
     <div class="mt-4 bg-surface-900 border border-slate-800/80 rounded-xl p-5 shadow-sm">
       <div class="flex flex-col sm:flex-row justify-between sm:items-center mb-2 gap-1">
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Progresso Global de Treinamento</span>
-        <span id="progress-steps-text" class="text-xs font-bold text-indigo-400 font-mono">0 / 1.000.000 steps (0.00%)</span>
+        <span id="progress-steps-text" class="text-xs font-bold text-indigo-400 font-mono">-- / -- steps</span>
       </div>
       <div class="w-full bg-slate-950 rounded-full h-3 overflow-hidden border border-slate-800">
         <div id="progress-bar-fill" class="bg-gradient-to-r from-indigo-500 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
@@ -234,19 +234,19 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       <div class="bg-surface-900 border border-slate-800/80 rounded-xl p-4">
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Função de Perda (Loss)</p>
         <p id="kpi-loss" class="text-2xl font-bold font-mono text-indigo-300 mt-1">--</p>
-        <p id="kpi-loss-trend" class="text-xs text-slate-500 mt-1 font-mono">Status: Em convergência</p>
+        <p id="kpi-loss-trend" class="text-xs text-slate-500 mt-1 font-mono">Sem telemetria ainda</p>
       </div>
 
       <div class="bg-surface-900 border border-slate-800/80 rounded-xl p-4">
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Uso de Memória VRAM</p>
         <p id="kpi-vram" class="text-2xl font-bold font-mono text-emerald-400 mt-1">-- <span class="text-xs font-normal text-slate-500">MB</span></p>
-        <p id="kpi-gpu-name" class="text-xs text-slate-500 mt-1 truncate font-mono">NVIDIA GeForce RTX 5060 Ti</p>
+        <p id="kpi-gpu-name" class="text-xs text-slate-500 mt-1 truncate font-mono">GPU: --</p>
       </div>
 
       <div class="bg-surface-900 border border-slate-800/80 rounded-xl p-4">
         <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Trocas de Lane & Checkpoints</p>
         <p id="kpi-lane-switches" class="text-2xl font-bold font-mono text-indigo-400 mt-1">0 <span class="text-xs font-normal text-slate-500">trocas</span></p>
-        <p id="kpi-ckpt-path" class="text-xs text-slate-500 mt-1 truncate font-mono">Slot: v89_live_00</p>
+        <p id="kpi-ckpt-path" class="text-xs text-slate-500 mt-1 truncate font-mono">Checkpoint: --</p>
       </div>
     </div>
 
@@ -314,25 +314,19 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           <div class="bg-slate-950 p-3.5 rounded-lg border border-slate-800">
             <div class="flex items-center justify-between mb-1">
               <span class="text-[11px] font-bold uppercase text-indigo-400 tracking-wider">Supervisor AI (GPT-4o)</span>
-              <span id="ai-status-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">STANDBY (ONLINE)</span>
+              <span id="ai-status-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">SEM DADOS</span>
             </div>
             <div id="ai-directive-box" class="space-y-1 text-slate-300">
-              <p>• Modelo Supervisor: GPT-4o Candidate LM</p>
-              <p>• Modo: Supervisão & Diretiva Executiva</p>
-              <p>• Chamadas na Inicialização: 2</p>
-              <p>• Tokens de API Consumidos: 1.889</p>
+              <p>Sem telemetria de API ainda.</p>
             </div>
           </div>
           <div class="bg-slate-950 p-3.5 rounded-lg border border-slate-800">
             <div class="flex items-center justify-between mb-1">
               <span class="text-[11px] font-bold uppercase text-emerald-400 tracking-wider">LocalPolicyEngine (Ao Vivo)</span>
-              <span id="policy-status-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">GOVERNANÇA ATIVA</span>
+              <span id="policy-status-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">SEM DADOS</span>
             </div>
             <div id="policy-box" class="space-y-1 text-slate-300">
-              <p>• Zero OOM Guard: ATIVO (Teto Máx: 6.5 GB)</p>
-              <p>• Histerese Anti-Flapping: Cooldown 300 steps</p>
-              <p>• Gradient Clipping: 1.0 (Bounded Norm)</p>
-              <p>• VRAM Física em Uso: 2.32 GB (Seguro)</p>
+              <p>Sem telemetria ainda.</p>
             </div>
           </div>
         </div>
@@ -447,11 +441,17 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       }
     }
 
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
     function updateUI(data) {
       const p = data.progress || {};
       const ctrl = data.controller || {};
       const step = p.step || ctrl.global_step || 0;
-      const target = p.target_steps || ctrl.target_steps || 1000000;
+      const target = p.target_steps || ctrl.target_steps || 0;
       const pct = target > 0 ? (step / target * 100) : 0;
 
       // Header Live Status
@@ -466,13 +466,15 @@ DASHBOARD_HTML = """<!DOCTYPE html>
       } else if (step >= target && target > 0) {
         liveBadge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium font-mono';
         liveText.innerText = 'TREINO CONCLUÍDO (100%)';
+      } else {
+        liveText.innerText = 'AGUARDANDO TELEMETRIA';
       }
 
       // Progress bar & ETA
-      document.getElementById('progress-steps-text').innerText = `${step.toLocaleString()} / ${target.toLocaleString()} steps (${pct.toFixed(2)}%)`;
+      document.getElementById('progress-steps-text').innerText = target > 0 ? `${step.toLocaleString()} / ${target.toLocaleString()} steps (${pct.toFixed(2)}%)` : '-- / -- steps (sem telemetria)';
       document.getElementById('progress-bar-fill').style.width = `${Math.min(100, pct)}%`;
 
-      const tokensProc = p.tokens_processed || (step * 3584);
+      const tokensProc = (p.tokens_processed !== undefined && p.tokens_processed !== null) ? p.tokens_processed : null;
       const elapsedSec = p.elapsed_seconds || 0;
       const stepsPerSec = p.steps_per_second || 0;
       let etaSec = 0;
@@ -480,7 +482,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         etaSec = (target - step) / stepsPerSec;
       }
 
-      let tokensFmt = tokensProc > 1e9 ? `${(tokensProc / 1e9).toFixed(3)} B` : `${(tokensProc / 1e6).toFixed(1)} M`;
+      let tokensFmt = tokensProc === null ? '--' : (tokensProc > 1e9 ? `${(tokensProc / 1e9).toFixed(3)} B` : `${(tokensProc / 1e6).toFixed(1)} M`);
       document.getElementById('progress-tokens-text').innerText = `Tokens Processados: ${tokensFmt}`;
       document.getElementById('progress-time-text').innerText = `Decorrido: ${formatTime(elapsedSec)} | ETA Restante: ${formatTime(etaSec)}`;
 
@@ -499,13 +501,17 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         } else {
           document.getElementById('kpi-loss').innerText = currentLoss.toFixed(4);
         }
-        const lossFirst = p.loss_first || 1.7348;
-        const lossDelta = lossFirst > 0 ? (((currentLoss - lossFirst) / lossFirst) * 100).toFixed(1) : 0;
-        document.getElementById('kpi-loss-trend').innerText = `Inicial: ${lossFirst.toFixed(4)} → Atual: ${currentLoss.toFixed(4)} (${lossDelta > 0 ? '+' : ''}${lossDelta}%)`;
+        if (p.loss_first !== undefined && p.loss_first !== null && Number(p.loss_first) > 0) {
+          const lossFirst = Number(p.loss_first);
+          const lossDelta = (((currentLoss - lossFirst) / lossFirst) * 100).toFixed(1);
+          document.getElementById('kpi-loss-trend').innerText = `Inicial: ${lossFirst.toFixed(4)} → Atual: ${currentLoss.toFixed(4)} (${lossDelta > 0 ? '+' : ''}${lossDelta}%)`;
+        } else {
+          document.getElementById('kpi-loss-trend').innerText = `Atual: ${currentLoss.toFixed(4)} (sem loss inicial registrada)`;
+        }
       }
 
       // Lane indicators
-      const rawLane = p.lane || ctrl.lane || 'aggressive_seq256_zero0_gacc4';
+      const rawLane = p.lane || ctrl.lane || '--';
       const laneName = rawLane.toUpperCase();
       const badge = document.getElementById('active-lane-badge');
       badge.innerText = laneName;
@@ -517,29 +523,33 @@ DASHBOARD_HTML = """<!DOCTYPE html>
         badge.className = 'px-3 py-1 rounded-md text-xs font-mono font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30';
       }
 
-      const bs = ctrl.batch_size || (laneName.includes('AGGRESSIVE') ? 14 : (laneName.includes('FAST') ? 12 : 8));
-      const seq = ctrl.sequence_length || 256;
-      const gacc = ctrl.gradient_accumulation_steps || 2;
+      const bs = ctrl.batch_size ?? '--';
+      const seq = ctrl.sequence_length ?? '--';
+      const gacc = ctrl.gradient_accumulation_steps ?? '--';
       document.getElementById('lane-config-tag').innerText = `BS: ${bs} | Seq: ${seq} | GAcc: ${gacc}`;
 
-      document.getElementById('lane-state-tag').innerText = `Estado: ${ctrl.state || 'RUNNING_LANE'}`;
-      document.getElementById('lane-floor-val').innerText = `${(ctrl.min_tokens_floor || 12000).toLocaleString()} tok/s`;
+      document.getElementById('lane-state-tag').innerText = `Estado: ${ctrl.state || '--'}`;
+      document.getElementById('lane-floor-val').innerText = ctrl.min_tokens_floor ? `${ctrl.min_tokens_floor.toLocaleString()} tok/s` : '-- tok/s';
       document.getElementById('lane-current-val').innerText = `${tokSec.toLocaleString(undefined, {maximumFractionDigits: 0})} tok/s`;
-      document.getElementById('lane-peak-val').innerText = `${(ctrl.expected_peak_tokens || 35000).toLocaleString()} tok/s`;
+      document.getElementById('lane-peak-val').innerText = ctrl.expected_peak_tokens ? `${ctrl.expected_peak_tokens.toLocaleString()} tok/s` : '-- tok/s';
       document.getElementById('kpi-lane-switches').innerHTML = `${ctrl.lane_switches_count || 0} <span class="text-xs font-normal text-slate-500">trocas</span>`;
 
       // VRAM & GPU
       const gpu = ctrl.gpu || {};
-      const vramAlloc = gpu.vram_allocated_mb || 2318.5;
-      const vramRes = gpu.vram_reserved_mb || 6026.0;
-      document.getElementById('kpi-vram').innerHTML = `${vramAlloc.toFixed(1)} <span class="text-xs font-normal text-slate-500">MB</span>`;
-      const vramPct = (vramRes / 8192 * 100).toFixed(1);
-      document.getElementById('kpi-gpu-name').innerText = `${gpu.device_name || 'RTX 5060 Ti'} (${vramPct}% reservada)`;
+      const vramAlloc = (gpu.vram_allocated_mb !== undefined && gpu.vram_allocated_mb !== null) ? Number(gpu.vram_allocated_mb) : null;
+      const vramRes = (gpu.vram_reserved_mb !== undefined && gpu.vram_reserved_mb !== null) ? Number(gpu.vram_reserved_mb) : null;
+      const vramTotal = (gpu.vram_total_mb !== undefined && gpu.vram_total_mb !== null) ? Number(gpu.vram_total_mb) : null;
+      document.getElementById('kpi-vram').innerHTML = vramAlloc === null
+        ? `-- <span class="text-xs font-normal text-slate-500">MB</span>`
+        : `${vramAlloc.toFixed(1)} <span class="text-xs font-normal text-slate-500">MB</span>`;
+      document.getElementById('kpi-gpu-name').innerText = gpu.device_name
+        ? (vramRes !== null && vramTotal ? `${gpu.device_name} (${(vramRes / vramTotal * 100).toFixed(1)}% reservada)` : gpu.device_name)
+        : 'GPU: --';
 
       if (data.latest_checkpoint) {
         const parts = data.latest_checkpoint.split(/[\\\\/]/);
-        const slot = parts[parts.length - 2] || 'v89_live';
-        const file = parts[parts.length - 1] || 'mem_model_optimizer.pt';
+        const slot = parts[parts.length - 2] || '--';
+        const file = parts[parts.length - 1] || '--';
         document.getElementById('kpi-ckpt-path').innerText = `${slot}/${file}`;
       }
 
@@ -551,56 +561,50 @@ DASHBOARD_HTML = """<!DOCTYPE html>
           const timeStr = new Date((ev.ts || 0) * 1000).toLocaleTimeString();
           const evType = ev.event || 'event';
           const laneDesc = ev.to_lane ? `${ev.from_lane} → ${ev.to_lane}` : (ev.lane || '--');
-          let reason = ev.reason || (evType === 'training_started' ? `Início de execução (${ev.dataset || 'TinyStories'})` : `Throughput ${ev.trigger_tokens_sec || '--'} tok/s`);
+          let reason = ev.reason || (evType === 'training_started' ? `Início de execução (${ev.dataset || '--'})` : `Throughput ${ev.trigger_tokens_sec || '--'} tok/s`);
           return `
             <tr class="hover:bg-slate-800/30">
-              <td class="py-2 text-slate-400">${timeStr}</td>
-              <td class="py-2 font-semibold ${evType.includes('switch') ? 'text-indigo-400' : 'text-slate-300'}">${evType}</td>
-              <td class="py-2 text-emerald-300">${laneDesc}</td>
-              <td class="py-2 text-slate-400 truncate max-w-xs">${reason}</td>
+              <td class="py-2 text-slate-400">${escapeHtml(timeStr)}</td>
+              <td class="py-2 font-semibold ${String(evType).includes('switch') ? 'text-indigo-400' : 'text-slate-300'}">${escapeHtml(evType)}</td>
+              <td class="py-2 text-emerald-300">${escapeHtml(laneDesc)}</td>
+              <td class="py-2 text-slate-400 truncate max-w-xs">${escapeHtml(reason)}</td>
             </tr>
           `;
         }).join('');
 
-        rowsHtml += `
-          <tr class="bg-emerald-950/20 border-t border-emerald-900/30">
-            <td class="py-2 text-emerald-400 font-mono text-[11px] font-semibold" colspan="4">
-              • Operação Nominal: Throughput (${tokSec.toLocaleString(undefined, {maximumFractionDigits: 0})} tok/s) > Piso Mínimo (${(ctrl.min_tokens_floor || 12000).toLocaleString()} tok/s). Sem OOM ou swapping de VRAM.
-            </td>
-          </tr>
-        `;
         tbody.innerHTML = rowsHtml;
       }
 
       // AI Telemetry Dynamic Update
       const api = data.api_telemetry || {};
-      const totalCalls = api.api_calls_attempted || api.total_calls || 2;
-      const totalSuccess = api.api_calls_succeeded || totalCalls;
-      const totalTokens = api.api_total_tokens || api.tokens_total || 1889;
-      const promptTokens = api.api_prompt_tokens_total || 1099;
-      const compTokens = api.api_completion_tokens_total || 790;
       const aiBox = document.getElementById('ai-directive-box');
       if (aiBox) {
-        aiBox.innerHTML = `
-          <p>• Planner: OpenAI GPT-4o (Candidate LM)</p>
-          <p>• Diretiva: Executive Moderation + Guard</p>
-          <p>• Chamadas: ${totalSuccess} executadas (100% sucesso)</p>
-          <p>• Consumo de Tokens: ${totalTokens.toLocaleString()} (${promptTokens.toLocaleString()} in / ${compTokens.toLocaleString()} out)</p>
-        `;
+        if (api.api_calls_attempted === undefined && api.total_calls === undefined) {
+          aiBox.innerHTML = `<p>Sem telemetria de API ainda.</p>`;
+        } else {
+          const totalCalls = Number(api.api_calls_attempted ?? api.total_calls ?? 0);
+          const totalSuccess = Number(api.api_calls_succeeded ?? 0);
+          const totalTokens = Number(api.api_total_tokens ?? api.tokens_total ?? 0);
+          const promptTokens = Number(api.api_prompt_tokens_total ?? 0);
+          const compTokens = Number(api.api_completion_tokens_total ?? 0);
+          const successRate = totalCalls > 0 ? ` (${(totalSuccess / totalCalls * 100).toFixed(0)}% sucesso)` : '';
+          aiBox.innerHTML = `
+            <p>• Chamadas: ${totalSuccess}/${totalCalls} executadas${successRate}</p>
+            <p>• Consumo de Tokens: ${totalTokens.toLocaleString()} (${promptTokens.toLocaleString()} in / ${compTokens.toLocaleString()} out)</p>
+          `;
+        }
       }
 
       // Local Policy Box Dynamic Update
       const policyBox = document.getElementById('policy-box');
       if (policyBox) {
-        const vramGb = (vramAlloc / 1024).toFixed(2);
-        const vramResGb = (vramRes / 1024).toFixed(2);
-        const freeMb = Math.max(0, 8192 - vramRes).toFixed(0);
-        policyBox.innerHTML = `
-          <p>• Zero OOM Guard: ATIVO (Teto: 6.500 MB / Margem: ${freeMb} MB livre)</p>
-          <p>• Histerese: Cooldown 300 steps (5 janelas)</p>
-          <p>• Gradient Clipping: 1.0 (Bounded Norm)</p>
-          <p>• VRAM Física: ${vramGb} GB alocada / ${vramResGb} GB reservada</p>
-        `;
+        if (vramAlloc === null && vramRes === null) {
+          policyBox.innerHTML = `<p>Sem telemetria ainda.</p>`;
+        } else {
+          const allocTxt = vramAlloc === null ? '--' : `${(vramAlloc / 1024).toFixed(2)} GB alocada`;
+          const resTxt = vramRes === null ? '--' : `${(vramRes / 1024).toFixed(2)} GB reservada`;
+          policyBox.innerHTML = `<p>• VRAM: ${allocTxt} / ${resTxt}</p>`;
+        }
       }
     }
 
@@ -640,7 +644,7 @@ DASHBOARD_HTML = """<!DOCTYPE html>
 """
 
 
-class DashboardRequestHandler(SimpleHTTPRequestHandler):
+class DashboardRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         """Silence HTTP access logging to keep terminal completely clean."""
         return
@@ -669,27 +673,33 @@ class DashboardRequestHandler(SimpleHTTPRequestHandler):
             self.wfile.write(json.dumps(get_milestones()).encode("utf-8"))
             return
 
-        super().do_GET()
+        # Anything else is a 404: this server never serves files from disk.
+        self.send_response(404)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"not found")
 
 
 def run_dashboard(port: int = 8089) -> None:
+    """Serve the dashboard on loopback by default.
+
+    Binding to a non-loopback interface exposes unauthenticated telemetry,
+    so it only happens when the operator explicitly sets
+    MEM_DASHBOARD_HOST (e.g. MEM_DASHBOARD_HOST=0.0.0.0).
+    """
     candidate_ports = [port, 8089, 8080, 8888, 5000, 3000, 9000]
-    candidate_hosts = ["127.0.0.1", "localhost", "0.0.0.0"]
+    host = os.environ.get("MEM_DASHBOARD_HOST", "127.0.0.1").strip() or "127.0.0.1"
     server = None
     active_port = port
-    active_host = "127.0.0.1"
+    active_host = host
 
-    for h in candidate_hosts:
-        for p in candidate_ports:
-            try:
-                server = ThreadingHTTPServer((h, p), DashboardRequestHandler)
-                active_port = p
-                active_host = h
-                break
-            except Exception:
-                continue
-        if server is not None:
+    for p in candidate_ports:
+        try:
+            server = ThreadingHTTPServer((host, p), DashboardRequestHandler)
+            active_port = p
             break
+        except Exception:
+            continue
 
     if server is None:
         print("[ERRO] Não foi possível vincular o servidor HTTP a nenhuma porta disponível.")

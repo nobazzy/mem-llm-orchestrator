@@ -1,8 +1,8 @@
 ================================================================================
-  MEM LLM STUDIO — QUICKSTART GUIDE (CODECANYON COMMERCIAL RELEASE)
+  MEM LLM STUDIO — QUICKSTART GUIDE
 ================================================================================
 
-Thank you for purchasing MEM LLM Studio!
+MEM LLM Studio is open source under the MIT License (see LICENSE).
 
 3 STEPS TO GET STARTED:
 --------------------------------------------------------------------------------
@@ -22,10 +22,10 @@ Thank you for purchasing MEM LLM Studio!
 DOCUMENTATION:
 --------------------------------------------------------------------------------
 Open "Documentation/index.html" in any browser for the complete user manual, 
-hardware compatibility matrix, Zero-OOM architecture guide, and REST API docs.
+hardware compatibility matrix, OOM-avoidance architecture guide, and REST API docs.
 
 SUPPORT & UPDATES:
 --------------------------------------------------------------------------------
-Need help or custom integrations? Contact via your Envato CodeCanyon account.
+Need help? Open an issue on the GitHub repository.
 Enjoy autonomous AI pre-training!
 ================================================================================

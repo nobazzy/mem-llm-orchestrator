@@ -135,3 +135,37 @@ def test_policy_clamps_extreme_directive_values():
     assert exec_dirs["numerical_recovery_budget"] == 30000
     assert 500 in exec_dirs["checkpoint_milestones"]
     assert 1000 in exec_dirs["checkpoint_milestones"]  # Clamped to req.max_steps
+
+
+def test_policy_clamps_extreme_request_without_real_limited_apply():
+    """Hard bounds apply to the request itself, not only to LLM directives."""
+    req = _base_valid_request()
+    req.batch_size = 9999
+    req.zero_stage = 7
+    req.precision = "fp64-ultra"
+    req.gradient_accumulation_steps = 500
+    req.real_limited_apply = False
+    plan = CandidatePlan.fallback(req)
+    env = _sample_env()
+
+    decision = LocalPolicyEngine().evaluate(req, plan, env)
+
+    assert decision.allowed is True
+    applied = decision.applied_hyperparams
+    assert applied["batch_size"] == 16
+    assert applied["zero_stage"] == 0
+    assert applied["precision"] == "fp32"
+    assert applied["gradient_accumulation_steps"] == 16
+    rejections = " ".join(decision.policy_rejections)
+    assert "request_batch_size_clamped" in rejections
+    assert "request_zero_stage_clamped" in rejections
+    assert "request_precision_clamped" in rejections
+    assert "request_gradient_accumulation_steps_clamped" in rejections
+
+
+def test_policy_valid_request_is_not_clamped():
+    req = _base_valid_request()
+    plan = CandidatePlan.fallback(req)
+    decision = LocalPolicyEngine().evaluate(req, plan, _sample_env())
+    assert decision.allowed is True
+    assert decision.policy_rejections == []

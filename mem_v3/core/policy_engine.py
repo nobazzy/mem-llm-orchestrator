@@ -46,17 +46,44 @@ class LocalPolicyEngine:
         if not req.real_dataset:
             return PolicyDecision(False, "no_go", "real_dataset_required", 0, False)
 
-        batch = int(req.batch_size)
-        zero = int(req.zero_stage)
-        precision = str(req.precision).lower()
-        grad_accum = int(req.gradient_accumulation_steps)
+        # Hard bounds on the request itself, always active. Deterministic
+        # governance must hold for every input, not only for LLM directives
+        # or when real_limited_apply is set. Bounds mirror
+        # RuntimeRequest.normalized() so valid requests pass unchanged;
+        # anything outside is clamped and recorded in policy_rejections.
+        rejections: List[str] = []
+
+        raw_batch = req.batch_size
+        batch = _clamp_int(raw_batch, 1, 1, 16)
+        if batch != raw_batch:
+            rejections.append(f"request_batch_size_clamped:{raw_batch}->{batch}")
+
+        raw_zero = req.zero_stage
+        try:
+            zero = int(raw_zero)
+        except Exception:
+            zero = 0
+        if zero not in {0, 1}:
+            rejections.append(f"request_zero_stage_clamped:{raw_zero}->0")
+            zero = 0
+
+        raw_precision = str(req.precision).lower()
+        precision = raw_precision
+        if precision not in {"fp32", "fp16", "bf16"}:
+            precision = "fp32"
+            rejections.append(f"request_precision_clamped:{raw_precision}->{precision}")
+
+        raw_grad_accum = req.gradient_accumulation_steps
+        grad_accum = _clamp_int(raw_grad_accum, 1, 1, 16)
+        if grad_accum != raw_grad_accum:
+            rejections.append(f"request_gradient_accumulation_steps_clamped:{raw_grad_accum}->{grad_accum}")
+
         lane = "v89_pytorch_native_mem_lane" if is_native else "v89_real_chaos_mem_lane"
         reason = (
             "v89 LocalPolicy allowed: portable native PyTorch execution with real dataset streaming"
             if is_native
             else "v89 LocalPolicy allowed: real chaos benchmark with real dataset mix, profiler, checkpoint pressure and guarded adaptation"
         )
-        rejections: List[str] = []
         real_limited_apply = False
         if req.real_limited_apply:
             real_limited_apply = True
