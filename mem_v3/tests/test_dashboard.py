@@ -79,3 +79,35 @@ def test_dashboard_populated_environment(monkeypatch, tmp_path):
     assert len(milestones) == 2
     assert milestones[0]["step"] == 10
     assert milestones[1]["step"] == 20
+
+
+def test_dashboard_http_serves_only_known_routes():
+    """The dashboard must never serve files from disk (no static handler)."""
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), dashboard.DashboardRequestHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        def status(path):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as resp:
+                    return resp.status
+            except urllib.error.HTTPError as exc:
+                return exc.code
+
+        assert status("/") == 200
+        assert status("/api/status") == 200
+        assert status("/api/milestones") == 200
+        # File paths and traversal attempts are 404, never file contents.
+        assert status("/pyproject.toml") == 404
+        assert status("/application/dashboard.py") == 404
+        assert status("/../pyproject.toml") == 404
+        assert status("/%2e%2e/pyproject.toml") == 404
+    finally:
+        server.shutdown()
+        server.server_close()

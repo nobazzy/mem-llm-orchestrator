@@ -3,18 +3,18 @@
 [![Python Version](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x%20(CUDA%20%2B%20CPU)-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![DeepSpeed](https://img.shields.io/badge/DeepSpeed-Zero--OOM-00599C)](https://www.deepspeed.ai/)
-[![Tests](https://img.shields.io/badge/Tests-54%2F54%20Passing-brightgreen)](mem_v3/tests/)
+[![Tests](https://img.shields.io/badge/Tests-59%2F59%20Passing-brightgreen)](mem_v3/tests/)
 [![Validation](https://img.shields.io/badge/Validation-1.15M%20Sustained%20Steps%20Zero--OOM-brightgreen)](mem_v3/EVALUATION.md)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2F%20DDD-blue)](#system-architecture)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](mem_v3/LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/nobazzy/mem-llm-orchestrator/blob/main/notebooks/mem_orchestrator_interactive_demo.ipynb)
 
-> **Autonomous, Zero-OOM Orchestration Engine** for Large Language Model pre-training and fine-tuning with dynamic lane switching, deterministic policy enforcement, and live web telemetry.
+> **Autonomous orchestration engine designed to avoid OOM failures** for Large Language Model pre-training and fine-tuning, with dynamic lane switching, deterministic policy enforcement, and live web telemetry. In the validation campaigns documented below (NVIDIA RTX hardware, WSL2, PyTorch `cu128`), no fatal OOM crashes were observed; that is a measured result within that scope, not a guarantee for arbitrary hardware, models, or datasets. See [known limitations](mem_v3/docs/limitations.md).
 
 ---
 
 ### ⚡ Try in Your Browser (1-Click Google Colab Demo)
-Experience the autonomous **Adaptive Lane Runner** and **Zero-OOM Chaos Defense** live on a free cloud GPU without installing anything on your machine:
+Experience the autonomous **Adaptive Lane Runner** and its OOM-avoidance chaos defense live on a free cloud GPU without installing anything on your machine:
 👉 **[Open Interactive Demo in Google Colab](https://colab.research.google.com/github/nobazzy/mem-llm-orchestrator/blob/main/notebooks/mem_orchestrator_interactive_demo.ipynb)**
 
 ---
@@ -69,7 +69,7 @@ Every recommendation is intercepted by the **LocalPolicyEngine**, which validate
 
 ## Empirical Evidence & Validation Milestones
 
-Validated across rigorous test campaigns on NVIDIA RTX hardware (WSL2 / PyTorch `cu128`):
+Measured in the author's validation campaigns on NVIDIA RTX hardware (WSL2 / PyTorch `cu128`). Results are scoped to that hardware, those model presets, and those datasets; other combinations should be validated separately. See [known limitations](mem_v3/docs/limitations.md) for the validation boundary:
 
 | Metric | Validated Milestone |
 | :--- | :--- |
@@ -78,7 +78,7 @@ Validated across rigorous test campaigns on NVIDIA RTX hardware (WSL2 / PyTorch 
 | **Web-Scale Convergence Under Shock** | **50,000 steps** on FineWeb-Edu (150 live +1.2GB VRAM shocks, loss 11.0 -> 0.00406) |
 | **Average Throughput** | **~33,000 tokens/second** |
 | **Peak Throughput** | **~45,600 tokens/second** |
-| **Fatal OOM Crashes** | **0 (Zero)** |
+| **Fatal OOM Crashes** | **0 observed in the campaigns above** (not a guarantee for other hardware/models/datasets — see [limitations](mem_v3/docs/limitations.md)) |
 | **Checkpoint Recovery** | **100% continuous with SHA256 integrity verification** |
 | **Control Plane Overhead** | **<0.5% total step execution time** |
 
@@ -90,7 +90,7 @@ Demonstrating micro-batch downshifting and proportional gradient accumulation du
 ![MEM Orchestrator VRAM Benchmark](assets/mem_orchestrator_vram_benchmark.png)
 
 #### 2. FineWeb-Edu Convergence and Live Shock Resilience
-50,000 steps on real-world tokens with 150 live memory injection shocks (+1.2GB each), showing smooth loss convergence and zero OOMs:
+50,000 steps on real-world tokens with 150 live memory injection shocks (+1.2GB each), showing smooth loss convergence and no OOM crashes in that run:
 
 ![MEM Orchestrator FineWeb-Edu Convergence and Shock Resilience](assets/mem_orchestrator_definitive_evidence.png)
 
@@ -109,15 +109,26 @@ cd mem-llm-orchestrator/mem_v3
 python3 -m venv .venv
 source .venv/bin/activate  # On Windows: .\.venv\Scripts\activate
 
-# Install dependencies
+# Install PyTorch first (pick ONE, matching your hardware):
+# CPU-only:
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+# NVIDIA CUDA (adjust cu128 to your driver/toolkit; see pytorch.org):
+# pip install torch --index-url https://download.pytorch.org/whl/cu128
+
+# Install the remaining dependencies
 pip install -r requirements.txt
 pip install -e .
 ```
 
+> **DeepSpeed is optional.** The native PyTorch runner works without it.
+> Install DeepSpeed only if you want the ZeRO runner on Linux/WSL2 with a
+> CUDA GPU: `pip install deepspeed`. It is intentionally not in
+> `requirements.txt` because it needs a compatible CUDA toolchain.
+
 ### 2. Run Automated Test Suite
 
 ```bash
-# Run the 38-test functional and integration suite
+# Run the 59-test functional and integration suite
 pytest -v
 
 # Run static architectural validation
@@ -135,21 +146,36 @@ python scripts/run_live_training.py --steps 1000 --batch-size 6 --dataset tinyst
 
 ```python
 from runtime.controller.lane_manager import LaneManager
-from runtime.controller.degradation_detector import DegradationDetector
+from runtime.controller.degradation_detector import DegradationDetector, DegradationMetrics
 
-# Initialize the runtime governor
-lane_mgr = LaneManager(target_vram_gb=7.5)
-detector = DegradationDetector(patience=3)
+# LaneManager exposes the standard lane profiles and the transition rules
+# between them; DegradationDetector decides, from your telemetry, when a
+# lane switch is warranted.
+lane_mgr = LaneManager()
+detector = DegradationDetector(required_bad_windows=4)
+
+current_lane = lane_mgr.get_lane("fast_seq256_zero0_gacc4")
 
 # Inside your training loop:
 for step, batch in enumerate(dataloader):
-    # Check VRAM headroom and dynamically adjust micro-batch if pressured
-    current_lane = lane_mgr.evaluate_headroom(step=step)
-    batch_size = current_lane.batch_size
-    
-    loss = model(batch[:batch_size])
+    loss = model(batch[:current_lane.batch_size])
     loss.backward()
     optimizer.step()
+
+    # Feed measured telemetry (tokens/s, optimizer time ratio, ...) into
+    # the detector; switch to the recovery lane when it says so.
+    verdict = detector.update(DegradationMetrics(
+        step=step,
+        tokens_per_second=measured_tokens_per_second,
+        steps_per_second=measured_steps_per_second,
+        optimizer_ratio=measured_optimizer_ratio,
+        gpu_utilization=measured_gpu_utilization,
+        loss=float(loss),
+    ))
+    if verdict["should_switch"]:
+        current_lane = lane_mgr.next_recovery_lane(current_lane.name)
+    elif lane_mgr.can_promote(current_lane.name, measured_tokens_per_second, measured_optimizer_ratio):
+        current_lane = lane_mgr.get_lane("fast_seq256_zero0_gacc4")
 ```
 
 ---
@@ -275,4 +301,4 @@ The `CheckpointManager` implements an atomic two-phase commit protocol:
 
 ## License
 
-Distributed under the MIT License. See [`LICENSE`](mem_v3/LICENSE) for more details.
+Distributed under the MIT License. See [`LICENSE`](LICENSE) for more details.
