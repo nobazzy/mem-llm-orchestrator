@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -31,7 +32,7 @@ if _root not in sys.path:
     sys.path.insert(0, _root)
 
 from core.orchestrator import MemOrchestrator, OrchestratorContext
-from domain.models import CONFIRMATION_TOKEN, RuntimeRequest, VERSION
+from domain.models import CONFIRMATION_TOKEN, VERSION, RuntimeRequest
 from infrastructure.logging import configure_logging, print_json
 from runtime.adaptive_lane_runner import AdaptiveLaneRunner
 from runtime.checkpoint_manager import CheckpointManager

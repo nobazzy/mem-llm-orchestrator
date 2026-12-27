@@ -4,7 +4,7 @@ import json
 import os
 import re
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, cast
 
 from domain.models import CandidatePlan, ExecutiveDirective, RuntimeRequest
 
@@ -20,7 +20,7 @@ def _extract_json(text: str) -> Dict[str, Any]:
         end = text.rfind("}")
         if start >= 0 and end > start:
             text = text[start:end + 1]
-    return json.loads(text)
+    return cast(Dict[str, Any], json.loads(text))
 
 
 def _as_list(value: Any) -> List[Any]:

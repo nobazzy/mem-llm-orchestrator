@@ -6,7 +6,7 @@ import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, cast
 
 try:
     if hasattr(sys.stdout, "reconfigure"):
@@ -101,7 +101,7 @@ def get_milestones(limit: int = 250) -> List[Dict[str, Any]]:
     global _milestones_cache
     now = time.time()
     if now - _milestones_cache["time"] < 2.0 and _milestones_cache["data"]:
-        return _milestones_cache["data"]
+        return cast(List[Dict[str, Any]], _milestones_cache["data"])
 
     ev_dir = get_latest_evidence_dir()
     if not ev_dir:

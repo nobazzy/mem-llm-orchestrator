@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 # MEM v89/v5: defensive effective batch override.
 # Keeps micro-batch unchanged and increases only gradient accumulation.
 def _mem_v89_apply_gacc_override(args):
@@ -26,17 +27,17 @@ def _mem_v89_apply_gacc_override(args):
         return args
 
 
-import json
+import json as _mem_v89_json
 import math
 import os
+import os as _mem_v89_os
 import time
+import time as _mem_v89_time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List
-import time as _mem_v89_time
-import json as _mem_v89_json
-import os as _mem_v89_os
-import math as _mem_v89_math
+from typing import Any, Dict, List, Optional
+
+
 def _mem_v89_scheduled_lr(base_lr, local_step):
     """
     MEM v89 LR scheduler - restart safe.
@@ -51,9 +52,9 @@ def _mem_v89_scheduled_lr(base_lr, local_step):
 
     This prevents LR warmup/decay from resetting after lane restart/checkpoint resume.
     """
-    import os as _os
-    import math as _math
     import json as _json
+    import math as _math
+    import os as _os
     from pathlib import Path as _Path
 
     def _int(x, default=0):
@@ -414,8 +415,9 @@ class DeepSpeedRunner:
         persistent_checkpoint: bool = False,
     ) -> List[float]:
         """Run the training loop, updating metrics in place. Returns step_times list."""
-        import torch
         import math
+
+        import torch
 
         device = torch.device("cuda:0")
         effective_steps = cfg["effective_steps"]
@@ -747,8 +749,8 @@ class DeepSpeedRunner:
         progress_path = (evidence_path / "runtime_progress_latest.json") if evidence_path else None
         milestones_path = (evidence_path / "runtime_milestones.jsonl") if evidence_path else None
 
-        from runtime.profiler import RuntimeProfiler
         from runtime.adaptive_memory import AdaptiveRuntimeMemory
+        from runtime.profiler import RuntimeProfiler
         from runtime.real_chaos import RealChaosProbe
 
         profiler = RuntimeProfiler(evidence_path)
@@ -841,8 +843,8 @@ class DeepSpeedRunner:
             # Force gloo backend via env — DeepSpeed respects TORCH_DISTRIBUTED_DEFAULT_BACKEND
             os.environ["TORCH_DISTRIBUTED_DEFAULT_BACKEND"] = "gloo"
 
-        import torch
         import deepspeed
+        import torch
 
         if not torch.cuda.is_available():
             raise RuntimeError("cuda_unavailable")
@@ -948,10 +950,9 @@ class DeepSpeedRunner:
                     return variants
 
                 expected_keys = set(model.state_dict().keys())
-                best_result = None
                 best_state = None
                 best_loaded = -1
-                load_attempts = []
+                load_attempts: List[Dict[str, Any]] = []
                 for candidate_state in _normalize_model_state_variants(model_state):
                     candidate_keys = set(candidate_state.keys())
                     loaded_keys = len(expected_keys.intersection(candidate_keys))
@@ -964,7 +965,6 @@ class DeepSpeedRunner:
                         })
                         if loaded_keys > best_loaded:
                             best_loaded = loaded_keys
-                            best_result = result
                             best_state = candidate_state
                     except Exception as load_exc:
                         load_attempts.append({"error": f"{type(load_exc).__name__}: {load_exc}"})
@@ -1075,7 +1075,7 @@ class DeepSpeedRunner:
                 try:
                     target_optimizer = getattr(engine, "optimizer", None) or optimizer
                     if target_optimizer is not None:
-                        optimizer_load_attempts = []
+                        optimizer_load_attempts: List[str] = []
 
                         # DeepSpeed ZeRO stage 1/2 load_state_dict expects a per-DP-rank
                         # list/dict-like checkpoint in some versions, while our live rotating
@@ -1083,11 +1083,11 @@ class DeepSpeedRunner:
                         # First try the state as saved; if DeepSpeed raises KeyError: 0, retry
                         # with [state] for rank-0 continuity. This keeps optimizer resume strict
                         # without entering an infinite restart loop.
-                        candidate_states = [pending_optimizer_state]
+                        candidate_states: List[Any] = [pending_optimizer_state]
                         if isinstance(pending_optimizer_state, dict):
                             candidate_states.append([pending_optimizer_state])
 
-                        last_exc = None
+                        last_exc: Optional[Exception] = None
                         for idx, candidate_state in enumerate(candidate_states):
                             try:
                                 target_optimizer.load_state_dict(candidate_state)
@@ -1105,7 +1105,6 @@ class DeepSpeedRunner:
                                     # por lanes zero_stage=0. Nesse caso, o modelo já foi carregado,
                                     # mas o optimizer state pode ser incompatível no DeepSpeed.
                                     # Não abortar a lane: mantém pesos e reinicializa optimizer.
-                                    loaded_optimizer = False
                                     checkpoint_resume["loaded_optimizer"] = False
                                     checkpoint_resume["optimizer_state_format"] = "reinitialized_empty_ds_version"
                                     checkpoint_resume["optimizer_reinitialized"] = True
@@ -1113,7 +1112,8 @@ class DeepSpeedRunner:
                                     checkpoint_resume["optimizer_load_attempts"] = optimizer_load_attempts + [f"AssertionError: {msg}"]
 
                                     try:
-                                        import json, time
+                                        import json
+                                        import time
                                         from pathlib import Path as _Path
 
                                         ev_dir = _Path("evidence_packets")

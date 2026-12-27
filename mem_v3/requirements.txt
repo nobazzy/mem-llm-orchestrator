@@ -1,12 +1,24 @@
-openai>=1.0.0
+# Full training environment. Mirrors pyproject.toml: core + [llm] + [training].
+# torch is not listed here because the correct build depends on the hardware;
+# install it first from the CPU or CUDA index, e.g.:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# DeepSpeed (Linux/GPU only) is the optional [deepspeed] extra in pyproject.toml.
+
+# core
+numpy>=1.24.0
 psutil>=5.9.0
-pyyaml>=6.0.0
-numpy>=1.26.0
-tqdm>=4.66.0
-requests>=2.31.0
+pyyaml>=6.0
+
+# [llm] external planner (local fallback works without it)
+openai>=1.0.0
+
+# [training] real-dataset path and model export
 datasets>=2.19.0
 transformers>=4.41.0
 tokenizers>=0.19.0
 accelerate>=0.30.0
 safetensors>=0.4.3
-pytest>=8.0.0
+
+# dev/test
+pytest>=7.0.0
